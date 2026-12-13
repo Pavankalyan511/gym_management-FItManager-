@@ -51,6 +51,17 @@ const assignMembership = async (req, res) => {
             });
         }
 
+        if (
+            !membership.is_active ||
+            !(membership.end_date instanceof Date) ||
+            !Number.isFinite(membership.end_date.getTime()) ||
+            membership.end_date < new Date()
+        ) {
+            return res.status(409).json({
+                detail: "Cannot assign a trainer to an inactive or expired membership"
+            });
+        }
+
         // Check trainer
         const trainer = await User.findOne({
             _id: trainer_id,

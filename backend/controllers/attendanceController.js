@@ -10,17 +10,38 @@ const formatAttendance = (attendance) => ({
     checked_in_at: attendance.check_in
 });
 
+const getGymDateString = (date = new Date()) => {
+    const timeZone = process.env.GYM_TIMEZONE || "UTC";
+    const parts = new Intl.DateTimeFormat("en-US", {
+        timeZone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+    }).formatToParts(date);
+    const values = Object.fromEntries(
+        parts.map(part => [part.type, part.value])
+    );
+
+    return `${values.year}-${values.month}-${values.day}`;
+};
 
 // 1. MEMBER CHECK-IN
 const checkIn = async (req, res) => {
     try {
+        if (req.user.role !== "member") {
+            return res.status(403).json({
+                detail: "Only members can check in"
+            });
+        }
+
         const memberId = req.user.id;
+        const checkInDate = new Date();
 
         // Find an active membership
         const membership = await Membership.findOne({
             member_id: memberId,
             is_active: true,
-            end_date: { $gte: new Date() }
+            end_date: { $gte: checkInDate }
         }).sort({ end_date: -1 });
 
         if (!membership) {
@@ -29,8 +50,7 @@ const checkIn = async (req, res) => {
             });
         }
 
-        // Get today's date
-        const today = new Date().toISOString().split("T")[0];
+        const today = getGymDateString(checkInDate);
 
         // Prevent duplicate check-in
         const existingAttendance = await Attendance.findOne({
@@ -48,7 +68,7 @@ const checkIn = async (req, res) => {
         const attendance = await Attendance.create({
             member_id: memberId,
             membership_id: membership._id,
-            check_in: new Date(),
+            check_in: checkInDate,
             attendance_date: today
         });
 
@@ -105,8 +125,14 @@ const validateDateFilters = (start_date, end_date) => {
     const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
     if (
-        (start_date && !datePattern.test(start_date)) ||
-        (end_date && !datePattern.test(end_date))
+        (start_date && (
+            typeof start_date !== "string" ||
+            !datePattern.test(start_date)
+        )) ||
+        (end_date && (
+            typeof end_date !== "string" ||
+            !datePattern.test(end_date)
+        ))
     ) {
         return "Dates must use YYYY-MM-DD format";
     }
@@ -132,7 +158,7 @@ const validateDateFilters = (start_date, end_date) => {
 };
 
 
-// 3. GET ALL ATTENDANCE RECORDS (ADMIN AND TRAINER)
+// 3. GET ALL ATTENDANCE RECORDS (ADMIN ONLY)
 const getAllAttendance = async (req, res) => {
     try {
         const { start_date, end_date } = req.query;
@@ -325,5 +351,6 @@ module.exports = {
     getMyAttendance,
     getAllAttendance,
     getDailyReport,
-    getWeeklyReport
+    getWeeklyReport,
+    getGymDateString
 };

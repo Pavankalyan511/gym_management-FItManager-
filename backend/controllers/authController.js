@@ -150,8 +150,123 @@ const loginUser = async (req, res) => {
     }
 };
 
+const getCurrentUser = async (req, res) => {
+    try {
+        const user = await User.findById(req.user.id).select("-password");
+
+        if (!user) {
+            return res.status(404).json({
+                detail: "User not found"
+            });
+        }
+
+        return res.status(200).json({
+            id: user._id,
+            name: user.name,
+            email: user.email,
+            role: user.role,
+            is_active: user.is_active,
+            createdAt: user.createdAt
+        });
+    } catch (error) {
+        console.error("Get current user error:", error.message);
+        return res.status(500).json({
+            detail: "Failed to fetch profile"
+        });
+    }
+};
+
+const updateCurrentUser = async (req, res) => {
+    try {
+        const { name, current_password, new_password } = req.body || {};
+        const hasName = name !== undefined;
+        const hasPassword = new_password !== undefined;
+
+        if (!hasName && !hasPassword) {
+            return res.status(422).json({
+                detail: "Provide a name or password to update"
+            });
+        }
+
+        if (
+            hasName &&
+            (typeof name !== "string" || name.trim().length < 2 || name.trim().length > 100)
+        ) {
+            return res.status(422).json({
+                detail: "Name must be between 2 and 100 characters"
+            });
+        }
+
+        if (
+            hasPassword &&
+            (typeof new_password !== "string" || new_password.length < 8 || new_password.length > 128)
+        ) {
+            return res.status(422).json({
+                detail: "New password must be between 8 and 128 characters"
+            });
+        }
+
+        const user = await User.findById(req.user.id).select("+password");
+
+        if (!user) {
+            return res.status(404).json({
+                detail: "User not found"
+            });
+        }
+
+        if (hasPassword) {
+            if (typeof current_password !== "string" || !current_password) {
+                return res.status(422).json({
+                    detail: "Current password is required"
+                });
+            }
+
+            const passwordMatches = await bcrypt.compare(
+                current_password,
+                user.password
+            );
+
+            if (!passwordMatches) {
+                return res.status(401).json({
+                    detail: "Current password is incorrect"
+                });
+            }
+
+            user.password = new_password;
+        }
+
+        if (hasName) {
+            user.name = name.trim();
+        }
+
+        await user.save();
+
+        return res.status(200).json({
+            id: user._id,
+            name: user.name,
+            email: user.email,
+            role: user.role,
+            is_active: user.is_active,
+            createdAt: user.createdAt
+        });
+    } catch (error) {
+        if (error.name === "ValidationError") {
+            return res.status(422).json({
+                detail: error.message
+            });
+        }
+
+        console.error("Update current user error:", error.message);
+        return res.status(500).json({
+            detail: "Failed to update profile"
+        });
+    }
+};
+
 
 module.exports = {
     registerUser,
-    loginUser
+    loginUser,
+    getCurrentUser,
+    updateCurrentUser
 };

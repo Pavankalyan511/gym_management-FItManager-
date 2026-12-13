@@ -1,5 +1,6 @@
 
 const Plan = require("../models/Plan");
+const Membership = require("../models/Membership");
 
 // 1. GET ALL PLANS
 const getPlans = async (req, res) => {
@@ -112,6 +113,18 @@ const updatePlan = async (req, res) => {
 const deletePlan = async (req, res) => {
     try {
         const { plan_id } = req.params;
+
+        const activeMembership = await Membership.findOne({
+            plan_id,
+            is_active: true,
+            end_date: { $gte: new Date() }
+        });
+
+        if (activeMembership) {
+            return res.status(409).json({
+                detail: "Cannot delete a plan used by an active membership"
+            });
+        }
 
         const plan = await Plan.findByIdAndDelete(plan_id);
 

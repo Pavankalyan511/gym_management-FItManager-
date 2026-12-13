@@ -42,6 +42,14 @@ const membershipSchema = new mongoose.Schema(
     }
 );
 
+membershipSchema.index(
+    { member_id: 1 },
+    {
+        unique: true,
+        partialFilterExpression: { is_active: true }
+    }
+);
+
 const Membership = mongoose.model(
     "Membership",
     membershipSchema

@@ -18,21 +18,20 @@ const getTrainerDashboard = async (req, res) => {
         }
 
         const memberships = await Membership.find({
-            trainer_id: trainerId
-        });
-
-        const activeMemberships = memberships.filter(
-            membership =>
-                membership.is_active &&
-                membership.end_date >= new Date()
-        );
+            trainer_id: trainerId,
+            is_active: true,
+            end_date: { $gte: new Date() }
+        }).select("_id member_id");
 
         const memberIds = memberships.map(
             membership => membership.member_id
         );
+        const membershipIds = memberships.map(
+            membership => membership._id
+        );
 
         const totalAttendance = await Attendance.countDocuments({
-            member_id: { $in: memberIds }
+            membership_id: { $in: membershipIds }
         });
 
         return res.status(200).json({
@@ -40,7 +39,7 @@ const getTrainerDashboard = async (req, res) => {
             total_members: new Set(
                 memberIds.map(id => id.toString())
             ).size,
-            active_memberships: activeMemberships.length,
+            active_memberships: memberships.length,
             total_checkins: totalAttendance
         });
 
@@ -60,15 +59,17 @@ const getTrainerAttendance = async (req, res) => {
         const trainerId = req.user.id;
 
         const memberships = await Membership.find({
-            trainer_id: trainerId
-        }).select("member_id");
+            trainer_id: trainerId,
+            is_active: true,
+            end_date: { $gte: new Date() }
+        }).select("_id");
 
-        const memberIds = memberships.map(
-            membership => membership.member_id
+        const membershipIds = memberships.map(
+            membership => membership._id
         );
 
         const attendance = await Attendance.find({
-            member_id: { $in: memberIds }
+            membership_id: { $in: membershipIds }
         })
             .populate("member_id", "name email")
             .populate("membership_id", "start_date end_date is_active")
@@ -92,7 +93,9 @@ const getTrainerMembers = async (req, res) => {
         const trainerId = req.user.id;
 
         const memberships = await Membership.find({
-            trainer_id: trainerId
+            trainer_id: trainerId,
+            is_active: true,
+            end_date: { $gte: new Date() }
         })
             .populate("member_id", "name email role is_active")
             .populate("plan_id", "name duration_months price")

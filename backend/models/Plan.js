@@ -12,7 +12,11 @@ const planSchema = new mongoose.Schema(
         duration_months: {
             type: Number,
             required: true,
-            min: 1
+            min: 1,
+            validate: {
+                validator: Number.isInteger,
+                message: "Duration must be a whole number of months"
+            }
         },
 
         price: {

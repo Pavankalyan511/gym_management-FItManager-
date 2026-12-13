@@ -7,6 +7,7 @@ const {
     protect,
     authorize
 } = require("../middleware/authMiddleware");
+const requireActiveMembership = require("../middleware/requireActiveMembership");
 
 const {
     checkIn,
@@ -17,32 +18,38 @@ const {
 } = require("../controllers/attendanceController");
 
 // 1. MEMBER CHECK-IN
-router.post("/", protect, checkIn);
+router.post("/", protect, authorize("member"), requireActiveMembership, checkIn);
 
 // 2. GET MY ATTENDANCE
-router.get("/my", protect, getMyAttendance);
+router.get(
+    "/my",
+    protect,
+    authorize("member"),
+    requireActiveMembership,
+    getMyAttendance
+);
 
-// 3. GET ALL ATTENDANCE RECORDS (ADMIN AND TRAINER)
+// 3. GET ALL ATTENDANCE RECORDS (ADMIN ONLY)
 router.get(
     "/",
     protect,
-    authorize("admin", "trainer"),
+    authorize("admin"),
     getAllAttendance
 );
 
-// 4. DAILY ATTENDANCE REPORT (ADMIN AND TRAINER)
+// 4. DAILY ATTENDANCE REPORT (ADMIN ONLY)
 router.get(
     "/reports/daily",
     protect,
-    authorize("admin", "trainer"),
+    authorize("admin"),
     getDailyReport
 );
 
-// 5. WEEKLY ATTENDANCE REPORT (ADMIN AND TRAINER)
+// 5. WEEKLY ATTENDANCE REPORT (ADMIN ONLY)
 router.get(
     "/reports/weekly",
     protect,
-    authorize("admin", "trainer"),
+    authorize("admin"),
     getWeeklyReport
 );
 
